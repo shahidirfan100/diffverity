@@ -1,0 +1,94 @@
+name: WordPress 7.2 compatibility
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wordpress72:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      database:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only-root
+          MARIADB_DATABASE: wordpress
+          MARIADB_USER: wordpress
+          MARIADB_PASSWORD: ci-only-user
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.4']
+    env:
+      PLUGIN_SLUG: diffverity-file-integrity-source-diff
+      PLUGIN_DIR: diffverity
+      WP_ORIGIN: http://127.0.0.1:8765
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '${{ matrix.php }}'
+          extensions: curl, dom, fileinfo, mbstring, mysqli, zip
+          tools: wp-cli
+          coverage: none
+      - name: Lint tracked PHP
+        run: git ls-files -z -- '*.php' | xargs -0 -r -n 1 php -l
+      - name: Install exact WordPress release and dependencies
+        env:
+          WP_DB_PORT: ${{ job.services.database.ports['3306'] }}
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/wp72"
+          mkdir -p "$site"
+          wp --path="$site" core download --version=7.2 --locale=en_US
+          test "$(wp --path="$site" core version)" = 7.2
+          wp --path="$site" config create --dbname=wordpress --dbuser=wordpress --dbpass=ci-only-user --dbhost="127.0.0.1:$WP_DB_PORT"
+          wp --path="$site" config set WP_DEBUG true --raw
+          wp --path="$site" config set WP_DEBUG_LOG true --raw
+          wp --path="$site" config set WP_DEBUG_DISPLAY false --raw
+          wp --path="$site" config set DISABLE_WP_CRON true --raw
+          wp --path="$site" core install --url="$WP_ORIGIN" --title="Compatibility test" --admin_user=ci-admin --admin_password=ci-only-local-password --admin_email=ci@example.test --skip-email
+          if [[ "${{ matrix.php }}" == 8.4 ]]; then wp --path="$site" --context=cli plugin install plugin-check; fi
+          wp --path="$site" config set WP_HTTP_BLOCK_EXTERNAL true --raw
+      - name: Activate, exercise, and deactivate
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/wp72"
+          mkdir -p "$site/wp-content/plugins/$PLUGIN_SLUG"
+          (cd "$PLUGIN_DIR" && cp -a -- diffverity.php readme.txt uninstall.php admin includes languages "$site/wp-content/plugins/$PLUGIN_SLUG/")
+          wp --path="$site" plugin activate "$PLUGIN_SLUG"
+          wp --path="$site" plugin is-active "$PLUGIN_SLUG"
+          wp --path="$site" post create --post_title='Compatibility fixture' --post_status=publish --porcelain
+          php -S "${WP_ORIGIN#http://}" -t "$site" > "$RUNNER_TEMP/wp72-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 "$WP_ORIGIN/wp-login.php" -o /dev/null
+          curl -fsS "$WP_ORIGIN/" | grep -F 'Compatibility fixture' > /dev/null
+          curl -fsS "$WP_ORIGIN/?rest_route=/" | php -r '$d=json_decode(stream_get_contents(STDIN),true); exit(isset($d["routes"]["/wp/v2/posts"])?0:1);'
+          wp --path="$site" eval 'if (\DiffVerity\Diff\Normalizer::text("\xEF\xBB\xBFalpha\r\nbeta\r") !== "alpha\nbeta\n") { exit(1); }'
+          wp --path="$site" plugin deactivate "$PLUGIN_SLUG"
+          if wp --path="$site" plugin is-active "$PLUGIN_SLUG"; then exit 1; fi
+          log="$site/wp-content/debug.log"
+          if [[ -f "$log" ]] && grep -Ei 'PHP (Fatal|Parse) error|Uncaught (Error|Exception)|wp-content/plugins/'"$PLUGIN_SLUG"'/' "$log"; then exit 1; fi
+      - name: Run WordPress Plugin Check
+        if: matrix.php == '8.4'
+        run: |
+          site="$RUNNER_TEMP/wp72"
+          wp --path="$site" --context=cli plugin check "$PLUGIN_SLUG" --require="$site/wp-content/plugins/plugin-check/cli.php" --categories=plugin_repo --ignore-warnings
+      - name: Runtime logs
+        if: failure()
+        run: |
+          for log in "$RUNNER_TEMP/wp72-server.log" "$RUNNER_TEMP/wp72/wp-content/debug.log"; do
+            if [ -f "$log" ]; then tail -n 50 "$log"; fi
+          done
