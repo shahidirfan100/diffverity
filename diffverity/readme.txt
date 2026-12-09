@@ -4,7 +4,7 @@ Tags: file integrity, checksum, source diff, modified files, plugin integrity
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -138,6 +138,11 @@ Local Baselines retain hashes and metadata rather than full source copies, so or
 DiffVerity does not repair or delete files. It deliberately keeps investigation separate from remediation because changed files may be legitimate local additions or customizations.
 
 == Changelog ==
+
+= 1.2.3 =
+
+* Verified compatibility with WordPress 7.2.
+* Removed an unreachable error check in scan preparation. Scan behavior is unchanged.
 
 = 1.2.2 =
 
