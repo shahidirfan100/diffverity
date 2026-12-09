@@ -59,13 +59,14 @@ jobs:
           wp --path="$site" config set WP_DEBUG_DISPLAY false --raw
           wp --path="$site" config set DISABLE_WP_CRON true --raw
           wp --path="$site" core install --url="$WP_ORIGIN" --title="Compatibility test" --admin_user=ci-admin --admin_password=ci-only-local-password --admin_email=ci@example.test --skip-email
+          if [[ "${{ matrix.php }}" == 8.4 ]]; then wp --path="$site" --context=cli plugin install plugin-check; fi
           wp --path="$site" config set WP_HTTP_BLOCK_EXTERNAL true --raw
       - name: Activate, exercise, and deactivate
         run: |
           set -euo pipefail
           site="$RUNNER_TEMP/wp72"
           mkdir -p "$site/wp-content/plugins/$PLUGIN_SLUG"
-          rsync -a --exclude=/.git --exclude=/.github --exclude=/tests --exclude=/tools --exclude=/build --exclude=/dist --exclude=/wordpress-org-assets "$PLUGIN_DIR/" "$site/wp-content/plugins/$PLUGIN_SLUG/"
+          (cd "$PLUGIN_DIR" && cp -a -- diffverity.php readme.txt uninstall.php admin includes languages "$site/wp-content/plugins/$PLUGIN_SLUG/")
           wp --path="$site" plugin activate "$PLUGIN_SLUG"
           wp --path="$site" plugin is-active "$PLUGIN_SLUG"
           wp --path="$site" post create --post_title='Compatibility fixture' --post_status=publish --porcelain
@@ -80,6 +81,11 @@ jobs:
           if wp --path="$site" plugin is-active "$PLUGIN_SLUG"; then exit 1; fi
           log="$site/wp-content/debug.log"
           if [[ -f "$log" ]] && grep -Ei 'PHP (Fatal|Parse) error|Uncaught (Error|Exception)|wp-content/plugins/'"$PLUGIN_SLUG"'/' "$log"; then exit 1; fi
+      - name: Run WordPress Plugin Check
+        if: matrix.php == '8.4'
+        run: |
+          site="$RUNNER_TEMP/wp72"
+          wp --path="$site" --context=cli plugin check "$PLUGIN_SLUG" --require="$site/wp-content/plugins/plugin-check/cli.php" --categories=plugin_repo --ignore-warnings
       - name: Runtime logs
         if: failure()
         run: |
