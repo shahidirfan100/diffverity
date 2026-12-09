@@ -149,9 +149,6 @@ final class Scan_Manager {
 			}
 			$identifier = array_shift( $state['queue'] );
 			$prepared   = $this->prepare_component( $identifier, $scan_id );
-			if ( is_wp_error( $prepared ) ) {
-				return $prepared;
-			}
 			if ( ! empty( $prepared['terminal'] ) ) {
 				++$state['processed'];
 				$this->history->progress( $scan_id, $state['processed'], '' );
@@ -242,7 +239,7 @@ final class Scan_Manager {
 	 *
 	 * @param array $identifier Server-side component identifier.
 	 * @param int   $scan_id Scan ID.
-	 * @return array<string,mixed>|\WP_Error
+	 * @return array<string,mixed>
 	 */
 	private function prepare_component( array $identifier, $scan_id ) {
 		$component = ( new Component_Registry() )->resolve( $identifier['type'], $identifier['slug'] );
