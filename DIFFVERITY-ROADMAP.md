@@ -45,3 +45,9 @@ This roadmap focuses on making the existing comparison workflow easier to verify
 ## Product boundary
 
 DiffVerity reports file comparison evidence. It does not declare a site safe or compromised, repair files, delete files, block requests, or replace a malware scanner. Any future expansion should keep those limits visible and require a separate product decision.
+
+## WordPress 7.2 compatibility and next audit priority
+
+[Wordfence](https://wordpress.org/plugins/wordfence/): Wordfence combines file checks with malware scanning and a firewall. Keep DiffVerity focused on read-only verification; add a reproducible exact-version fixture that distinguishes a checksum mismatch from a source outage.
+
+Keep WordPress compatibility claims tied to the exact release and checkout exercised by GitHub Actions. Runtime, security, and performance evidence should be reported separately.
