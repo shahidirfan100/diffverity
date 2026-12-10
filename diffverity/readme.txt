@@ -14,6 +14,12 @@ Verify core, plugin, and theme files and inspect exact changes against trusted s
 
 DiffVerity is a focused, read-only integrity investigation tool. It answers what changed, where it changed, what comparison source was used, and whether that source is independently authoritative.
 
+= Video walkthrough =
+
+Create a local baseline, scan a test plugin, and review the file that changed.
+
+https://www.youtube.com/watch?v=0i4PCRJ5PZg
+
 It does not claim that a changed file is malware, and it does not claim that an unchanged installation is secure. File differences can result from legitimate customization, deployment tooling, an incomplete update, unintended modification, or compromise.
 
 = Features =
