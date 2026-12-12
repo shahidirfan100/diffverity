@@ -1,5 +1,33 @@
 # DiffVerity roadmap
 
+## WordPress.org priorities for 12 December 2026
+
+GitHub readme stable tag **1.2.4**. [Directory snapshot](https://wordpress.org/plugins/diffverity-file-integrity-source-diff/) **1.2.4**, fewer than 10 active installations.
+
+Help a maintainer decide whether a change is a deliberate customization, a version mismatch or missing evidence. Keep the inspection read-only.
+
+### Alternatives a user might consider
+
+| Directory listing | Documented workflow | Active installs |
+| --- | --- | --- |
+| [Listing](https://wordpress.org/plugins/website-file-changes-monitor/) | Melapress File Monitor alerts administrators about file and permission changes. | 5,000+ |
+| [Listing](https://wordpress.org/plugins/wordfence/) | Wordfence combines file comparisons with a malware scanner and firewall. | 5+ million |
+
+These are published descriptions and rounded install bands observed on the review date. They do not measure search position or comparative performance.
+
+### Next two decisions
+
+1. **First release check** — Create offline fixtures for exact releases, a local baseline, an unavailable source and a changed file. Require zero false mismatch labels for unavailable sources.
+2. **Next milestone** — Time the first diff and subsequent pages on a small plugin and a large theme. Verify the evidence source survives pagination and CSV export. Confirm installed files stay byte-identical.
+
+### Listing experiment
+
+- **Proposed short description** — Compare WordPress files with release sources or a local baseline. Inspect line changes and see where the evidence came from.
+- **First screenshot** — Show the same file as unchanged, edited and unavailable. Keep the source version and trust label visible beside the diff.
+- **FAQ to answer** — Does a missing checksum mean my plugin has been modified?
+
+Record the first 20 WordPress.org results for “WordPress plugin file changes” in the same locale each week for eight weeks. Record absence as outside the first 20. Keep the slug fixed. Compare four weeks before and after the description change, log release dates and track the public install band. Treat 10+ active installs as a planning target, not a prediction. If visibility improves without a band change, observe five first-time users attempting the pictured task before adding features.
+
 This roadmap focuses on making the existing comparison workflow easier to verify and maintain. It does not change the plugin's read-only scope. No dates are set until the work and test capacity are agreed.
 
 ## 1. Automated regression coverage
@@ -45,9 +73,3 @@ This roadmap focuses on making the existing comparison workflow easier to verify
 ## Product boundary
 
 DiffVerity reports file comparison evidence. It does not declare a site safe or compromised, repair files, delete files, block requests, or replace a malware scanner. Any future expansion should keep those limits visible and require a separate product decision.
-
-## WordPress 7.2 compatibility and next audit priority
-
-[Wordfence](https://wordpress.org/plugins/wordfence/): Wordfence combines file checks with malware scanning and a firewall. Keep DiffVerity focused on read-only verification; add a reproducible exact-version fixture that distinguishes a checksum mismatch from a source outage.
-
-Keep WordPress compatibility claims tied to the exact release and checkout exercised by GitHub Actions. Runtime, security, and performance evidence should be reported separately.
