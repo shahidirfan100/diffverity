@@ -36,6 +36,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 3f46d944ac1340061403785dc4ae7f62ee9888ed
+          path: previous
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '${{ matrix.php }}'
@@ -62,13 +67,22 @@ jobs:
           wp --path="$site" config set DISABLE_WP_CRON true --raw
           wp --path="$site" core install --url="$WP_ORIGIN" --title="Compatibility test" --admin_user=ci-admin --admin_password=ci-only-local-password --admin_email=ci@example.test --skip-email
           if [[ "${{ matrix.php }}" == 8.4 ]]; then wp --path="$site" --context=cli plugin install plugin-check; fi
-          wp --path="$site" config set WP_HTTP_BLOCK_EXTERNAL true --raw
+          if [[ "${{ matrix.php }}" == 8.4 ]]; then
+            cp -r previous/diffverity "$site/wp-content/plugins/$PLUGIN_SLUG"
+            wp --path="$site" plugin activate "$PLUGIN_SLUG"
+            wp --path="$site" eval 'if (DIFFVERITY_VERSION !== "1.2.4") exit(1); update_option("diffverity_settings",array("files_per_batch"=>50));'
+            wp --path="$site" plugin install classic-editor
+          fi
       - name: Activate, exercise, and deactivate
         run: |
           set -euo pipefail
           site="$RUNNER_TEMP/wp72"
           mkdir -p "$site/wp-content/plugins/$PLUGIN_SLUG"
           (cd "$PLUGIN_DIR" && cp -a -- diffverity.php readme.txt uninstall.php admin includes languages "$site/wp-content/plugins/$PLUGIN_SLUG/")
+          if [[ "${{ matrix.php }}" == 8.4 ]]; then
+            wp --path="$site" eval-file "$PWD/tests/providers.php"
+          fi
+          wp --path="$site" config set WP_HTTP_BLOCK_EXTERNAL true --raw
           wp --path="$site" plugin activate "$PLUGIN_SLUG"
           wp --path="$site" plugin is-active "$PLUGIN_SLUG"
           wp --path="$site" post create --post_title='Compatibility fixture' --post_status=publish --porcelain
@@ -92,6 +106,7 @@ jobs:
             (cd "$site/wp-content/plugins/reading-list" && sha256sum -c "$RUNNER_TEMP/files")
             python -c 'import csv; rows=list(csv.DictReader(open("report.csv"))); assert len(rows)==105 and all(r["source_version"]=="2.4.1" for r in rows)'
           fi
+          wp --path="$site" eval-file "$PWD/tests/exclusions.php"
           wp --path="$site" plugin deactivate "$PLUGIN_SLUG"
           if wp --path="$site" plugin is-active "$PLUGIN_SLUG"; then exit 1; fi
           log="$site/wp-content/debug.log"
