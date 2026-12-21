@@ -320,7 +320,16 @@ final class Scan_Manager {
 				}
 			}
 		}
-		$paths = array_values( array_unique( array_merge( array_keys( $local ), array_keys( $manifest['files'] ) ) ) );
+		$paths = array_unique( array_merge( array_keys( $local ), array_keys( $manifest['files'] ) ) );
+		// Apply the same exclusions to checksums, baselines and local files.
+		if ( $settings['excluded_paths'] || $settings['excluded_extensions'] ) {
+			$builder = new Manifest_Builder();
+			foreach ( $paths as $index => $path ) {
+				if ( $builder->is_excluded( $path, $settings ) ) {
+					unset( $paths[ $index ] );
+				}
+			}
+		}
 		sort( $paths, SORT_STRING );
 		return array(
 			'terminal'        => false,

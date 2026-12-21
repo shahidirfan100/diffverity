@@ -153,6 +153,8 @@ DiffVerity does not repair or delete files. It deliberately keeps investigation 
 
 = 1.3.0 =
 
+* Apply exclusions to both sides of each scan so excluded files do not appear missing.
+* Resume interrupted scan requests and keep the evidence dialog above the admin menu.
 * Keep the file, installed version and comparison source visible while reviewing changes.
 * Record source versions in new scans and preserve them in reports.
 * Check both files against the scan before showing line changes.

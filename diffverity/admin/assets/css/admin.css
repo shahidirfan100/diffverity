@@ -319,6 +319,7 @@
 	max-width: 700px;
 }
 
+.diffverity-modal :focus-visible,
 .diffverity-wrap :focus-visible {
 	outline: 2px solid #135e96;
 	outline-offset: 2px;
@@ -491,4 +492,21 @@
 .diffverity-review a:not(.button) {
 	font-weight: 600;
 	text-underline-offset: 3px;
+}
+
+.diffverity-modal {
+	color: var(--diffverity-ink);
+	box-sizing: border-box;
+}
+.diffverity-modal__dialog {
+	display: flex;
+	flex-direction: column;
+}
+.diffverity-modal__dialog > header {
+	flex-shrink: 0;
+}
+.diffverity-code-diff th {
+	font-family: system-ui, sans-serif;
+	font-size: 13px;
+	overflow-wrap: normal;
 }

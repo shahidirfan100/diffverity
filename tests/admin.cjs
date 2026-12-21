@@ -15,7 +15,13 @@ const origin = process.env.WP_ORIGIN;
     await page.locator('.diffverity-wrap').waitFor();
   };
   const shot = async name => {
-    await page.screenshot({ path: 'screenshots/' + name + '.png' });
+    await page.waitForLoadState('load');
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await document.activeViewTransition?.finished;
+    });
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: 'screenshots/' + name + '.png', animations: 'disabled' });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   };
   try {
@@ -28,12 +34,17 @@ const origin = process.env.WP_ORIGIN;
     await page.click('[data-diffverity-start]');
     await page.waitForURL('**/admin.php?page=diffverity-changes&scan_id=*');
     const changes = page.url();
+    await page.locator('[data-diffverity-diff]').first().waitFor();
     await shot('screenshot-1');
     const diff = page.locator('[data-diffverity-diff]').first();
     await diff.press('Enter');
     await page.locator('.diffverity-code-diff table').waitFor();
     assert.match(await page.locator('.diffverity-record').innerText(), /layout.css/);
     await shot('screenshot-4');
+    assert(await page.locator('.diffverity-modal__dialog').evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(rect.left + 8, rect.top + 24));
+    }), 'WordPress navigation covers dialog');
     await page.keyboard.press('Escape');
     assert(await diff.evaluate(el => el === document.activeElement));
     for (const ext of ['csv', 'json', 'txt']) {
@@ -105,6 +116,55 @@ const origin = process.env.WP_ORIGIN;
     const denied = await reader.goto(changes);
     assert.equal(denied.status(), 403);
     assert.equal(await reader.locator('[data-diffverity-details]').count(), 0);
+    await page.unrouteAll({ behavior: 'wait' });
+    await visit('-settings');
+    await page.fill('[name=files_per_batch]', '25');
+    await page.fill('[name=excluded_extensions]', 'txt');
+    await page.fill('[name=excluded_paths]', 'layout.css');
+    await page.click('.diffverity-settings [type=submit]');
+    await page.waitForURL(/updated=1/);
+    assert.equal(await page.inputValue('[name=files_per_batch]'), '25');
+    const startScan = async () => {
+      await visit('-scan');
+      await page.selectOption('[data-diffverity-scan-component]', 'plugin:reading-list');
+      await page.click('[data-diffverity-start]');
+    };
+    await startScan();
+    await page.waitForURL(/diffverity-changes&scan_id=/);
+    await page.locator('[data-diffverity-details]').first().waitFor();
+    assert.equal(await page.locator('[data-diffverity-details]').count(), 2);
+    await visit('-settings');
+    await page.fill('[name=excluded_extensions]', '');
+    await page.fill('[name=excluded_paths]', '');
+    await page.click('.diffverity-settings [type=submit]');
+    await page.waitForURL(/updated=1/);
+    console.log('Settings saved and exclusions confirmed in browser');
+    let batches = 0;
+    await page.route('**/admin-ajax.php', async route => {
+      if (route.request().postData()?.includes('diffverity_scan_step') && ++batches === 2) {
+        await route.abort();
+      } else await route.continue();
+    });
+    await startScan();
+    await page.locator('[data-diffverity-start]:enabled').waitFor();
+    assert.equal(batches, 2);
+    await page.getByRole('button', {name: 'Resume scan'}).click();
+    await page.waitForURL(/diffverity-changes&scan_id=/);
+    await page.locator('[data-diffverity-details]').nth(99).waitFor();
+    assert.match(await page.locator('.displaying-num').first().innerText(), /105/);
+    console.log('Interrupted AJAX scan resumed by button, 105 results');
+    await page.unrouteAll({ behavior: 'wait' });
+    await visit('-baselines');
+    const deletes = page.locator('[data-diffverity-baseline-delete]');
+    const before = await deletes.count();
+    await page.selectOption('[data-diffverity-component]', 'plugin:reading-list');
+    page.once('dialog', dialog => dialog.accept());
+    await Promise.all([page.waitForEvent('load'), page.click('[data-diffverity-baseline-create]')]);
+    assert.equal(await deletes.count(), before + 1);
+    page.once('dialog', dialog => dialog.dismiss());
+    await deletes.first().click();
+    assert.equal(await deletes.count(), before + 1);
+    console.log('Baseline created and delete dismissed');
     assert.deepEqual(errors, []);
   } catch (e) {
     console.error(page.url(), await page.locator('body').innerText().then(s => s.slice(-700)), errors);

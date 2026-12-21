@@ -109,6 +109,11 @@ jobs:
           wp --path="$site" eval-file "$PWD/tests/exclusions.php"
           wp --path="$site" plugin deactivate "$PLUGIN_SLUG"
           if wp --path="$site" plugin is-active "$PLUGIN_SLUG"; then exit 1; fi
+          wp --path="$site" plugin uninstall "$PLUGIN_SLUG"
+          wp --path="$site" eval 'global $wpdb; if (!get_option("diffverity_settings") || !$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}diffverity_results")) exit(1); echo "Default uninstall retained results and settings\n";'
+          wp --path="$site" plugin install "$PWD/$PLUGIN_SLUG-$version.zip" --activate
+          wp --path="$site" eval 'if (!(new \DiffVerity\Storage\History_Repository())->recent(1)) exit(1); echo "Reinstalled ZIP reads retained history\n";'
+          wp --path="$site" plugin deactivate "$PLUGIN_SLUG"
           log="$site/wp-content/debug.log"
           if [[ -f "$log" ]] && grep -Ei 'PHP (Fatal|Parse) error|Uncaught (Error|Exception)|wp-content/plugins/'"$PLUGIN_SLUG"'/' "$log"; then exit 1; fi
       - name: Run WordPress Plugin Check

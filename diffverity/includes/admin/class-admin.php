@@ -86,6 +86,7 @@ final class Admin {
 				'activeScanId' => $active_scan_id,
 				'labels'       => array(
 					'starting'        => __( 'Starting scan…', 'diffverity-file-integrity-source-diff' ),
+					'retry'           => __( 'Resume scan', 'diffverity-file-integrity-source-diff' ),
 					'resuming'        => __( 'Resuming the active scan…', 'diffverity-file-integrity-source-diff' ),
 					'complete'        => __( 'Scan complete. Reloading results…', 'diffverity-file-integrity-source-diff' ),
 					'cancelled'       => __( 'Scan cancelled.', 'diffverity-file-integrity-source-diff' ),
@@ -218,7 +219,7 @@ final class Admin {
 			<div class="diffverity-actions"><button type="button" class="button button-primary button-hero" data-diffverity-start><?php esc_html_e( 'Run Integrity Scan', 'diffverity-file-integrity-source-diff' ); ?></button><button type="button" class="button" data-diffverity-cancel hidden><?php esc_html_e( 'Cancel Scan', 'diffverity-file-integrity-source-diff' ); ?></button></div>
 			<div class="diffverity-progress" hidden data-diffverity-progress role="status" aria-live="polite">
 			<div class="diffverity-progress__track" data-diffverity-progress-track role="progressbar" aria-label="<?php esc_attr_e( 'Scan progress', 'diffverity-file-integrity-source-diff' ); ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-diffverity-progress-bar></span></div>
-				<p data-diffverity-progress-text></p>
+				<p data-diffverity-progress-text role="status"></p>
 			</div>
 			<p class="description"><?php esc_html_e( 'A source lookup failure is reported separately from an integrity mismatch. Scanning never modifies installed files.', 'diffverity-file-integrity-source-diff' ); ?></p>
 		</div>

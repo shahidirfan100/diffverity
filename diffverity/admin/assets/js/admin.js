@@ -24,6 +24,7 @@
 		const component = scan.querySelector( '[data-diffverity-scan-component]' );
 		let scanId = Number( config.activeScanId ) || 0;
 		let stopped = false;
+		const startLabel = start.textContent;
 		const paint = ( data ) => {
 			const componentRatio = data.total_components ? data.processed_components / data.total_components : 0;
 			const fileRatio = data.total_files ? data.processed_files / data.total_files / Math.max( 1, data.total_components ) : 0;
@@ -33,9 +34,11 @@
 			text.textContent = data.current_component ? `Scanning ${ data.current_component }: ${ data.processed_files } of ${ data.total_files } files. Components ${ data.processed_components } of ${ data.total_components }.` : `Components ${ data.processed_components } of ${ data.total_components }.`;
 		};
 		const step = async () => {
+			const pendingId = scanId;
 			if ( stopped ) return;
 			try {
 				const data = await post( 'diffverity_scan_step', { scan_id: scanId } );
+				if ( stopped || Number( data.scan_id ) !== Number( scanId ) ) return;
 				paint( data );
 				if ( data.status === 'complete' ) {
 					text.textContent = config.labels.complete;
@@ -45,6 +48,13 @@
 					window.setTimeout( step, 50 );
 				}
 			} catch ( error ) {
+				if ( stopped || pendingId !== scanId ) return;
+				if ( error instanceof TypeError || error instanceof SyntaxError ) {
+					text.textContent = error.message;
+					start.textContent = config.labels.retry;
+					start.disabled = false;
+					return;
+				}
 				text.textContent = error.message;
 				scanId = 0;
 				start.disabled = false;
@@ -53,10 +63,17 @@
 			}
 		};
 		start.addEventListener( 'click', async () => {
-			start.disabled = true; if ( component ) component.disabled = true; stopped = false; progress.hidden = false; cancel.hidden = false; text.textContent = config.labels.starting;
-			try { const data = await post( 'diffverity_start_scan', { component: component ? component.value : '' } ); scanId = data.scan_id; paint( data ); step(); } catch ( error ) { text.textContent = error.message; start.disabled = false; cancel.hidden = true; if ( component ) component.disabled = false; }
+			if ( scanId ) {
+				start.textContent = startLabel;
+				start.disabled = true;
+				text.textContent = config.labels.resuming;
+				step();
+				return;
+			}
+			start.disabled = true; if ( component ) component.disabled = true; stopped = false; progress.hidden = false; cancel.hidden = true; text.textContent = config.labels.starting;
+			try { const data = await post( 'diffverity_start_scan', { component: component ? component.value : '' } ); scanId = data.scan_id; cancel.hidden = false; paint( data ); step(); } catch ( error ) { text.textContent = error.message; start.disabled = false; cancel.hidden = true; if ( component ) component.disabled = false; }
 		} );
-		cancel.addEventListener( 'click', async () => { if ( ! scanId ) return; stopped = true; try { await post( 'diffverity_cancel_scan', { scan_id: scanId } ); scanId = 0; text.textContent = config.labels.cancelled; cancel.hidden = true; start.disabled = false; if ( component ) component.disabled = false; } catch ( error ) { text.textContent = error.message; } } );
+		cancel.addEventListener( 'click', async () => { if ( ! scanId ) return; stopped = true; try { await post( 'diffverity_cancel_scan', { scan_id: scanId } ); scanId = 0; start.textContent = startLabel; text.textContent = config.labels.cancelled; cancel.hidden = true; start.disabled = false; if ( component ) component.disabled = false; } catch ( error ) { text.textContent = error.message; } } );
 		if ( scanId ) {
 			start.disabled = true;
 			if ( component ) component.disabled = true;
@@ -96,6 +113,8 @@
 		returnFocus = null;
 	};
 	if ( modal ) {
+		// Keep the dialog outside the WordPress content stacking context.
+		document.body.append( modal );
 		modal.querySelectorAll( '[data-diffverity-close]' ).forEach( ( item ) => item.addEventListener( 'click', closeModal ) );
 		document.addEventListener( 'keydown', ( event ) => {
 			if ( modal.hidden ) return;
