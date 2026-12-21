@@ -1,0 +1,82 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const origin = process.env.WP_ORIGIN;
+
+(async () => {
+  fs.mkdirSync('screenshots', { recursive: true });
+  const browser = await chromium.launch({ channel: 'chrome' });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const visit = async suffix => {
+    await page.goto(origin + '/wp-admin/admin.php?page=diffverity' + suffix);
+    await page.locator('.diffverity-wrap').waitFor();
+  };
+  const shot = async name => {
+    await page.screenshot({ path: 'screenshots/' + name + '.png' });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  };
+  try {
+    await page.goto(origin + '/wp-login.php');
+    await page.fill('#user_login', 'ci-admin');
+    await page.fill('#user_pass', 'ci-only-local-password');
+    await page.click('#wp-submit');
+    await visit('-scan');
+    await page.selectOption('[data-diffverity-scan-component]', 'plugin:reading-list');
+    await page.click('[data-diffverity-start]');
+    await page.waitForURL('**/admin.php?page=diffverity-changes&scan_id=*');
+    const changes = page.url();
+    await shot('screenshot-1');
+    const diff = page.locator('[data-diffverity-diff]').first();
+    await diff.press('Enter');
+    await page.locator('.diffverity-code-diff table').waitFor();
+    assert.match(await page.locator('.diffverity-record').innerText(), /layout.css/);
+    await shot('screenshot-4');
+    await page.keyboard.press('Escape');
+    assert(await diff.evaluate(el => el === document.activeElement));
+    for (const ext of ['csv', 'json', 'txt']) {
+      const href = await page.locator('.diffverity-export a', {hasText: ext.toUpperCase()}).getAttribute('href');
+      const response = await page.request.get(href);
+      const body = await response.text();
+      assert(response.ok() && body.includes('2.4.1') && !body.includes('12px') && !body.includes('/wp-content/plugins/'));
+      if (ext === 'csv') {
+        const lines = body.trim().split('\n');
+        assert.equal(lines.length, 106);
+        assert(lines.slice(1).every(line => line.includes('2.4.1') && line.includes('Officially Verified')));
+        fs.writeFileSync('report.csv', body);
+      }
+      if (ext === 'json') assert.equal(JSON.parse(body).results[100].source_version, '2.4.1');
+    }
+    const start = Date.now();
+    await page.locator('.tablenav-pages a.next').click();
+    assert.equal(await page.locator('[data-diffverity-details]').count(), 5);
+    console.log('Page 2 (ms)', Date.now() - start);
+    await page.selectOption('select[name=status]', 'Modified');
+    await page.click('.diffverity-filters button');
+    assert.equal(await page.locator('[data-diffverity-details]').count(), 1);
+    await visit('');
+    await shot('screenshot-2');
+    await visit('-settings');
+    await shot('screenshot-3');
+    await visit('-history');
+    await visit('-baselines');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(changes);
+    await shot('mobile-changes');
+    await page.locator('[data-diffverity-details]').first().click();
+    await shot('mobile-evidence');
+    await page.keyboard.press('Escape');
+    await diff.click();
+    await page.locator('.diffverity-code-diff table').waitFor();
+    await shot('mobile-diff');
+    assert.deepEqual(errors, []);
+  } catch (e) {
+    console.error(page.url(), await page.locator('body').innerText().then(s => s.slice(-700)), errors);
+    await page.screenshot({ path: 'screenshots/failure.png' });
+    throw e;
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

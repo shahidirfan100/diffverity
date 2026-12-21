@@ -78,10 +78,14 @@ jobs:
           curl -fsS "$WP_ORIGIN/?rest_route=/" | php -r '$d=json_decode(stream_get_contents(STDIN),true); exit(isset($d["routes"]["/wp/v2/posts"])?0:1);'
           wp --path="$site" eval 'if (\DiffVerity\Diff\Normalizer::text("\xEF\xBB\xBFalpha\r\nbeta\r") !== "alpha\nbeta\n") { exit(1); }'
           node --check diffverity/admin/assets/js/admin.js
+          (cd "$site/wp-content/plugins" && zip -qr "$GITHUB_WORKSPACE/$PLUGIN_SLUG-1.3.0.zip" "$PLUGIN_SLUG")
           wp --path="$site" eval-file "$PWD/tests/scan.php"
           if [[ "${{ matrix.php }}" == 8.4 ]]; then
             npm install --prefix tests --no-save --ignore-scripts playwright@1.56.1
+            (cd "$site/wp-content/plugins/reading-list" && sha256sum * > "$RUNNER_TEMP/files")
             node tests/admin.cjs
+            (cd "$site/wp-content/plugins/reading-list" && sha256sum -c "$RUNNER_TEMP/files")
+            python -c 'import csv; rows=list(csv.DictReader(open("report.csv"))); assert len(rows)==105 and all(r["source_version"]=="2.4.1" for r in rows)'
           fi
           wp --path="$site" plugin deactivate "$PLUGIN_SLUG"
           if wp --path="$site" plugin is-active "$PLUGIN_SLUG"; then exit 1; fi
@@ -104,4 +108,10 @@ jobs:
         with:
           name: DiffVerity-Admin-Screenshots
           path: screenshots/*.png
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: success() && matrix.php == '8.4'
+        with:
+          name: DiffVerity-installable
+          path: diffverity-file-integrity-source-diff-1.3.0.zip
           if-no-files-found: error
