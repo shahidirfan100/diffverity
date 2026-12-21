@@ -77,6 +77,12 @@ jobs:
           curl -fsS "$WP_ORIGIN/" | grep -F 'Compatibility fixture' > /dev/null
           curl -fsS "$WP_ORIGIN/?rest_route=/" | php -r '$d=json_decode(stream_get_contents(STDIN),true); exit(isset($d["routes"]["/wp/v2/posts"])?0:1);'
           wp --path="$site" eval 'if (\DiffVerity\Diff\Normalizer::text("\xEF\xBB\xBFalpha\r\nbeta\r") !== "alpha\nbeta\n") { exit(1); }'
+          node --check diffverity/admin/assets/js/admin.js
+          wp --path="$site" eval-file "$PWD/tests/scan.php"
+          if [[ "${{ matrix.php }}" == 8.4 ]]; then
+            npm install --prefix tests --no-save --ignore-scripts playwright@1.56.1
+            node tests/admin.cjs
+          fi
           wp --path="$site" plugin deactivate "$PLUGIN_SLUG"
           if wp --path="$site" plugin is-active "$PLUGIN_SLUG"; then exit 1; fi
           log="$site/wp-content/debug.log"
@@ -92,3 +98,10 @@ jobs:
           for log in "$RUNNER_TEMP/wp72-server.log" "$RUNNER_TEMP/wp72/wp-content/debug.log"; do
             if [ -f "$log" ]; then tail -n 50 "$log"; fi
           done
+
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.php == '8.4'
+        with:
+          name: DiffVerity-Admin-Screenshots
+          path: screenshots/*.png
+          if-no-files-found: error
