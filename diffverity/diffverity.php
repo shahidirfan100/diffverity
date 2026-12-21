@@ -3,7 +3,7 @@
  * Plugin Name:       DiffVerity – File Integrity & Source Diff
  * Plugin URI:        https://wordpress.org/plugins/diffverity-file-integrity-source-diff/
  * Description:       Verify core, plugin, and theme files and inspect exact differences against trusted sources or local baselines.
- * Version:           1.2.4
+ * Version:           1.3.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Shahid Irfan
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DIFFVERITY_VERSION', '1.2.4' );
+define( 'DIFFVERITY_VERSION', '1.3.0' );
 define( 'DIFFVERITY_FILE', __FILE__ );
 define( 'DIFFVERITY_PATH', plugin_dir_path( __FILE__ ) );
 define( 'DIFFVERITY_URL', plugin_dir_url( __FILE__ ) );

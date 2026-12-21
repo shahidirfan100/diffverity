@@ -1,5 +1,11 @@
 # DiffVerity roadmap
 
+## 1.3.0 candidate · 21 December 2026
+
+The Changes screen now carries source versions into the evidence dialog and reports. The overview links to each nonzero finding type. Line comparisons require both files to match the scan. Old records keep their original fields.
+
+PR checks cover an offline release, an older baseline, malformed checksums, a timeout, file changes, cancellation, pagination, exports, keyboard focus and subscriber access. Check the Actions result for the specific commit before release. The fixtures do not measure public download latency. Large themes, assisted screen-reader testing, first-time user observations and post-publication package verification remain open.
+
 ## WordPress.org priorities for 12 December 2026
 
 GitHub readme stable tag **1.2.4**. [Directory snapshot](https://wordpress.org/plugins/diffverity-file-integrity-source-diff/) **1.2.4**, fewer than 10 active installations.

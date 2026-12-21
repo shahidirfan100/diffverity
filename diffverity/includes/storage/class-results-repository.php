@@ -173,7 +173,7 @@ final class Results_Repository {
 	public function component_summaries( $scan_id ) {
 		global $wpdb;
 		$table = Database::table( 'results' );
-		$sql   = "SELECT component_type, component_slug, component_name, component_version, COUNT(*) AS total_files, SUM(CASE WHEN status IN ('Modified','Missing','Unexpected','Baseline Changed','Baseline Missing','Baseline Added','Soft Difference') THEN 1 ELSE 0 END) AS differences FROM %i WHERE scan_id = %d GROUP BY component_type, component_slug, component_name, component_version ORDER BY component_type, component_name";
+		$sql   = "SELECT component_type, component_slug, component_name, component_version, SUM(CASE WHEN status IN ('Source Unavailable','Skipped') THEN 0 ELSE 1 END) AS total_files, MAX(CASE WHEN status = 'Source Unavailable' THEN 1 ELSE 0 END) AS unavailable, SUM(CASE WHEN status IN ('Modified','Missing','Unexpected','Baseline Changed','Baseline Missing','Baseline Added','Soft Difference') THEN 1 ELSE 0 END) AS differences FROM %i WHERE scan_id = %d GROUP BY component_type, component_slug, component_name, component_version ORDER BY component_type, component_name";
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed query on an owned table; the identifier and scan ID are prepared.
 		return $wpdb->get_results( $wpdb->prepare( $sql, $table, $scan_id ), ARRAY_A );
 	}

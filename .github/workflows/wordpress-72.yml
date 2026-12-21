@@ -27,14 +27,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.4']
+        php: ['7.4', '8.2', '8.4']
     env:
       PLUGIN_SLUG: diffverity-file-integrity-source-diff
       PLUGIN_DIR: diffverity
       WP_ORIGIN: http://127.0.0.1:8765
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 3f46d944ac1340061403785dc4ae7f62ee9888ed
+          path: previous
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
@@ -51,8 +56,10 @@ jobs:
           set -euo pipefail
           site="$RUNNER_TEMP/wp72"
           mkdir -p "$site"
-          wp --path="$site" core download --version=7.2 --locale=en_US
-          test "$(wp --path="$site" core version)" = 7.2
+          version=7.2
+          if [[ "${{ matrix.php }}" == 7.4 ]]; then version=6.2; fi
+          wp --path="$site" core download --version="$version" --locale=en_US
+          test "$(wp --path="$site" core version)" = "$version"
           wp --path="$site" config create --dbname=wordpress --dbuser=wordpress --dbpass=ci-only-user --dbhost="127.0.0.1:$WP_DB_PORT"
           wp --path="$site" config set WP_DEBUG true --raw
           wp --path="$site" config set WP_DEBUG_LOG true --raw
@@ -60,13 +67,22 @@ jobs:
           wp --path="$site" config set DISABLE_WP_CRON true --raw
           wp --path="$site" core install --url="$WP_ORIGIN" --title="Compatibility test" --admin_user=ci-admin --admin_password=ci-only-local-password --admin_email=ci@example.test --skip-email
           if [[ "${{ matrix.php }}" == 8.4 ]]; then wp --path="$site" --context=cli plugin install plugin-check; fi
-          wp --path="$site" config set WP_HTTP_BLOCK_EXTERNAL true --raw
+          if [[ "${{ matrix.php }}" == 8.4 ]]; then
+            cp -r previous/diffverity "$site/wp-content/plugins/$PLUGIN_SLUG"
+            wp --path="$site" plugin activate "$PLUGIN_SLUG"
+            wp --path="$site" eval 'if (DIFFVERITY_VERSION !== "1.2.4") exit(1); update_option("diffverity_settings",array("files_per_batch"=>50));'
+            wp --path="$site" plugin install classic-editor
+          fi
       - name: Activate, exercise, and deactivate
         run: |
           set -euo pipefail
           site="$RUNNER_TEMP/wp72"
           mkdir -p "$site/wp-content/plugins/$PLUGIN_SLUG"
           (cd "$PLUGIN_DIR" && cp -a -- diffverity.php readme.txt uninstall.php admin includes languages "$site/wp-content/plugins/$PLUGIN_SLUG/")
+          if [[ "${{ matrix.php }}" == 8.4 ]]; then
+            wp --path="$site" eval-file "$PWD/tests/providers.php"
+          fi
+          wp --path="$site" config set WP_HTTP_BLOCK_EXTERNAL true --raw
           wp --path="$site" plugin activate "$PLUGIN_SLUG"
           wp --path="$site" plugin is-active "$PLUGIN_SLUG"
           wp --path="$site" post create --post_title='Compatibility fixture' --post_status=publish --porcelain
@@ -77,8 +93,27 @@ jobs:
           curl -fsS "$WP_ORIGIN/" | grep -F 'Compatibility fixture' > /dev/null
           curl -fsS "$WP_ORIGIN/?rest_route=/" | php -r '$d=json_decode(stream_get_contents(STDIN),true); exit(isset($d["routes"]["/wp/v2/posts"])?0:1);'
           wp --path="$site" eval 'if (\DiffVerity\Diff\Normalizer::text("\xEF\xBB\xBFalpha\r\nbeta\r") !== "alpha\nbeta\n") { exit(1); }'
+          node --check diffverity/admin/assets/js/admin.js
+          version=$(wp --path="$site" plugin get "$PLUGIN_SLUG" --field=version)
+          (cd "$site/wp-content/plugins" && zip -qr "$GITHUB_WORKSPACE/$PLUGIN_SLUG-$version.zip" "$PLUGIN_SLUG")
+          unzip -tq "$PLUGIN_SLUG-$version.zip"
+          wp --path="$site" user create ci-reader reader@example.test --role=subscriber --user_pass=ci-reader-local-only
+          wp --path="$site" eval-file "$PWD/tests/scan.php"
+          if [[ "${{ matrix.php }}" == 8.4 ]]; then
+            npm install --prefix tests --no-save --ignore-scripts playwright@1.56.1
+            (cd "$site/wp-content/plugins/reading-list" && sha256sum * > "$RUNNER_TEMP/files")
+            node tests/admin.cjs
+            (cd "$site/wp-content/plugins/reading-list" && sha256sum -c "$RUNNER_TEMP/files")
+            python -c 'import csv; rows=list(csv.DictReader(open("report.csv"))); assert len(rows)==105 and all(r["source_version"]=="2.4.1" for r in rows)'
+          fi
+          wp --path="$site" eval-file "$PWD/tests/exclusions.php"
           wp --path="$site" plugin deactivate "$PLUGIN_SLUG"
           if wp --path="$site" plugin is-active "$PLUGIN_SLUG"; then exit 1; fi
+          wp --path="$site" plugin uninstall "$PLUGIN_SLUG"
+          wp --path="$site" eval 'global $wpdb; if (!get_option("diffverity_settings") || !$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}diffverity_results")) exit(1); echo "Default uninstall retained results and settings\n";'
+          wp --path="$site" plugin install "$PWD/$PLUGIN_SLUG-$version.zip" --activate
+          wp --path="$site" eval 'if (!(new \DiffVerity\Storage\History_Repository())->recent(1)) exit(1); echo "Reinstalled ZIP reads retained history\n";'
+          wp --path="$site" plugin deactivate "$PLUGIN_SLUG"
           log="$site/wp-content/debug.log"
           if [[ -f "$log" ]] && grep -Ei 'PHP (Fatal|Parse) error|Uncaught (Error|Exception)|wp-content/plugins/'"$PLUGIN_SLUG"'/' "$log"; then exit 1; fi
       - name: Run WordPress Plugin Check
@@ -92,3 +127,16 @@ jobs:
           for log in "$RUNNER_TEMP/wp72-server.log" "$RUNNER_TEMP/wp72/wp-content/debug.log"; do
             if [ -f "$log" ]; then tail -n 50 "$log"; fi
           done
+
+      - uses: actions/upload-artifact@v6
+        if: always() && matrix.php == '8.4'
+        with:
+          name: DiffVerity-Admin-Screenshots
+          path: screenshots/*.png
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: success() && matrix.php == '8.4'
+        with:
+          name: DiffVerity-installable
+          path: diffverity-file-integrity-source-diff-*.zip
+          if-no-files-found: error

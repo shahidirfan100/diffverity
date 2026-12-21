@@ -57,9 +57,9 @@ final class Report_Exporter {
 		if ( 'csv' === $format ) {
 			header( 'Content-Type: text/csv; charset=utf-8' );
 			$output = fopen( 'php://output', 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Streaming a download response.
-			fputcsv( $output, $columns );
+			fputcsv( $output, $columns, ',', '"', '' );
 			foreach ( $results->iterate( $scan_id ) as $row ) {
-				fputcsv( $output, $this->csv_row( $this->select_columns( $row, $columns ) ) );
+				fputcsv( $output, $this->csv_row( $this->select_columns( $row, $columns ) ), ',', '"', '' );
 			}
 			fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the streamed response.
 			exit;
@@ -67,8 +67,8 @@ final class Report_Exporter {
 		header( 'Content-Type: text/plain; charset=utf-8' );
 		echo 'DiffVerity scan #' . absint( $scan_id ) . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plain text download.
 		foreach ( $results->iterate( $scan_id ) as $row ) {
-			$source_version = ! empty( $row['source_version'] ) ? ' | WordPress ' . $row['source_version'] : '';
-			echo sanitize_text_field( $row['component_type'] . ':' . $row['component_slug'] . ' | ' . $row['relative_path'] . ' | ' . $row['status'] . ' | ' . $row['trust_source'] . $source_version ) . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized plain text download.
+			$source_version = ! empty( $row['source_version'] ) ? ' | Source ' . $row['source_version'] : '';
+			echo sanitize_text_field( $row['component_type'] . ':' . $row['component_slug'] . ' ' . $row['component_version'] . ' | ' . $row['relative_path'] . ' | ' . $row['status'] . ' | ' . $row['trust_source'] . $source_version ) . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized plain text download.
 		}
 		exit;
 	}
@@ -91,7 +91,7 @@ final class Report_Exporter {
 	 * @return array<string,mixed>
 	 */
 	private function select_columns( array $row, array $columns ) {
-		return array_intersect_key( $row, array_flip( $columns ) );
+		return array_replace( array_fill_keys( $columns, '' ), array_intersect_key( $row, array_flip( $columns ) ) );
 	}
 
 	/**
@@ -103,7 +103,7 @@ final class Report_Exporter {
 	private function csv_row( array $row ) {
 		return array_map(
 			static function ( $value ) {
-				if ( is_string( $value ) && preg_match( '/^[=+\-@]/', $value ) ) {
+				if ( is_string( $value ) && preg_match( '/^\s*[=+\-@]/', $value ) ) {
 					return "'" . $value;
 				}
 				return $value;

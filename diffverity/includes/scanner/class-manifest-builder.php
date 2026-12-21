@@ -80,7 +80,7 @@ final class Manifest_Builder {
 	 * @param array  $settings Settings.
 	 * @return bool
 	 */
-	private function is_excluded( $relative, array $settings ) {
+	public function is_excluded( $relative, array $settings ) {
 		$extension = strtolower( pathinfo( $relative, PATHINFO_EXTENSION ) );
 		if ( $extension && in_array( $extension, (array) $settings['excluded_extensions'], true ) ) {
 			return true;
