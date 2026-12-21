@@ -27,13 +27,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.4']
+        php: ['7.4', '8.2', '8.4']
     env:
       PLUGIN_SLUG: diffverity-file-integrity-source-diff
       PLUGIN_DIR: diffverity
       WP_ORIGIN: http://127.0.0.1:8765
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
@@ -51,8 +51,10 @@ jobs:
           set -euo pipefail
           site="$RUNNER_TEMP/wp72"
           mkdir -p "$site"
-          wp --path="$site" core download --version=7.2 --locale=en_US
-          test "$(wp --path="$site" core version)" = 7.2
+          version=7.2
+          if [[ "${{ matrix.php }}" == 7.4 ]]; then version=6.2; fi
+          wp --path="$site" core download --version="$version" --locale=en_US
+          test "$(wp --path="$site" core version)" = "$version"
           wp --path="$site" config create --dbname=wordpress --dbuser=wordpress --dbpass=ci-only-user --dbhost="127.0.0.1:$WP_DB_PORT"
           wp --path="$site" config set WP_DEBUG true --raw
           wp --path="$site" config set WP_DEBUG_LOG true --raw
@@ -78,7 +80,10 @@ jobs:
           curl -fsS "$WP_ORIGIN/?rest_route=/" | php -r '$d=json_decode(stream_get_contents(STDIN),true); exit(isset($d["routes"]["/wp/v2/posts"])?0:1);'
           wp --path="$site" eval 'if (\DiffVerity\Diff\Normalizer::text("\xEF\xBB\xBFalpha\r\nbeta\r") !== "alpha\nbeta\n") { exit(1); }'
           node --check diffverity/admin/assets/js/admin.js
-          (cd "$site/wp-content/plugins" && zip -qr "$GITHUB_WORKSPACE/$PLUGIN_SLUG-1.3.0.zip" "$PLUGIN_SLUG")
+          version=$(wp --path="$site" plugin get "$PLUGIN_SLUG" --field=version)
+          (cd "$site/wp-content/plugins" && zip -qr "$GITHUB_WORKSPACE/$PLUGIN_SLUG-$version.zip" "$PLUGIN_SLUG")
+          unzip -tq "$PLUGIN_SLUG-$version.zip"
+          wp --path="$site" user create ci-reader reader@example.test --role=subscriber --user_pass=ci-reader-local-only
           wp --path="$site" eval-file "$PWD/tests/scan.php"
           if [[ "${{ matrix.php }}" == 8.4 ]]; then
             npm install --prefix tests --no-save --ignore-scripts playwright@1.56.1
@@ -103,15 +108,15 @@ jobs:
             if [ -f "$log" ]; then tail -n 50 "$log"; fi
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always() && matrix.php == '8.4'
         with:
           name: DiffVerity-Admin-Screenshots
           path: screenshots/*.png
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: success() && matrix.php == '8.4'
         with:
           name: DiffVerity-installable
-          path: diffverity-file-integrity-source-diff-1.3.0.zip
+          path: diffverity-file-integrity-source-diff-*.zip
           if-no-files-found: error

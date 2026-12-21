@@ -1,6 +1,6 @@
 # DiffVerity – File Integrity & Source Diff
 
-Current release: **1.2.1**
+Development version **1.3.0**. See [the roadmap](DIFFVERITY-ROADMAP.md) for release checks.
 
 DiffVerity is a read-only WordPress integrity investigation plugin. It compares WordPress core, plugins, and themes with authoritative exact-version sources or administrator-created local baselines, then presents evidence about what changed and why the source can or cannot be trusted.
 
@@ -17,7 +17,7 @@ DiffVerity is a read-only WordPress integrity investigation plugin. It compares 
 
 ## Installation
 
-Install the stable release from [WordPress.org](https://wordpress.org/plugins/diffverity-file-integrity-source-diff/) or download the [1.2.1 ZIP](https://downloads.wordpress.org/plugin/diffverity-file-integrity-source-diff.1.2.1.zip).
+Install the stable release from [WordPress.org](https://wordpress.org/plugins/diffverity-file-integrity-source-diff/).
 
 For development, copy the `diffverity` directory into the WordPress plugins directory and activate it from the WordPress admin.
 
@@ -32,7 +32,7 @@ For development, copy the `diffverity` directory into the WordPress plugins dire
 - `diffverity/` — installable plugin source.
 - `assets/` — WordPress.org banner and icon media.
 - `DIFFVERITY-USER-GUIDE.md` — administrator usage guide.
-- `DIFFVERITY-TECHNICAL-REVIEW.md` — architecture, security, and performance notes.
+- `tests/` — disposable offline scan fixtures and Chrome checks.
 
 ## Privacy and safety
 
@@ -42,4 +42,4 @@ See the plugin readme for the full external-service disclosure and limitations.
 
 ## Validation
 
-The 1.2.1 release was checked with PHP syntax linting, Node.js syntax checking, WordPress.org readme validation, metadata consistency checks, source security review, and asset dimension checks.
+Pull requests run the WordPress integration matrix. The PHP 8.4 job also runs Chrome and Plugin Check. Download the screenshot set and plugin archive from a successful Actions run. Extract the artifact once to obtain the installable ZIP.

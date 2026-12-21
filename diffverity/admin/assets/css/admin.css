@@ -480,3 +480,15 @@
 		padding-inline-start: 8px;
 	}
 }
+
+.diffverity-review {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px 20px;
+	margin-bottom: 16px;
+}
+.diffverity-review a:not(.button) {
+	font-weight: 600;
+	text-underline-offset: 3px;
+}

@@ -122,14 +122,38 @@ final class Admin {
 		foreach ( array( 'Modified', 'Missing', 'Unexpected', 'Baseline Changed', 'Baseline Missing', 'Baseline Added', 'Soft Difference' ) as $status ) {
 			$differences += isset( $counts[ $status ] ) ? (int) $counts[ $status ] : 0;
 		}
-		$this->header( __( 'Integrity Overview', 'diffverity-file-integrity-source-diff' ), __( 'Evidence-based source comparison for core, plugins, and themes.', 'diffverity-file-integrity-source-diff' ) );
+		$this->header( __( 'Integrity Overview', 'diffverity-file-integrity-source-diff' ), __( 'Review the latest scan or compare a single plugin, theme or WordPress core.', 'diffverity-file-integrity-source-diff' ) );
 		?>
+		<div class="diffverity-review">
+			<a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=diffverity-scan' ) ); ?>"><?php esc_html_e( 'Run Integrity Scan', 'diffverity-file-integrity-source-diff' ); ?></a>
+			<?php if ( $scan && 'complete' !== $scan['status'] ) : ?>
+				<strong><?php esc_html_e( 'Incomplete scan. Results cover only the files checked so far.', 'diffverity-file-integrity-source-diff' ); ?></strong>
+			<?php endif; ?>
+			<?php foreach ( (array) $counts as $status => $count ) : ?>
+				<?php
+				if ( 'Verified' === $status || ! $count ) {
+					continue;
+				}
+				$url = add_query_arg(
+					array(
+						'page'    => 'diffverity-changes',
+						'scan_id' => absint( $scan['id'] ),
+						'status'  => $status,
+					),
+					admin_url( 'admin.php' )
+				);
+				?>
+				<a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $status . ' (' . number_format_i18n( $count ) . ')' ); ?></a>
+			<?php endforeach; ?>
+		</div>
+		<?php if ( $scan && 'complete' === $scan['status'] ) : ?>
 		<div class="diffverity-grid diffverity-grid--metrics">
 			<?php $this->metric( __( 'Verified files', 'diffverity-file-integrity-source-diff' ), isset( $counts['Verified'] ) ? (int) $counts['Verified'] : 0, 'verified' ); ?>
 			<?php $this->metric( __( 'Differences to review', 'diffverity-file-integrity-source-diff' ), $differences, $differences ? 'changed' : 'verified' ); ?>
 			<?php $this->metric( __( 'Source unavailable', 'diffverity-file-integrity-source-diff' ), isset( $counts['Source Unavailable'] ) ? (int) $counts['Source Unavailable'] : 0, 'neutral' ); ?>
-			<?php $this->metric( __( 'Last scan', 'diffverity-file-integrity-source-diff' ), $scan ? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $scan['started_at'] ) : __( 'Never', 'diffverity-file-integrity-source-diff' ), 'info' ); ?>
+			<?php $this->metric( __( 'Last scan', 'diffverity-file-integrity-source-diff' ), $scan ? get_date_from_gmt( $scan['started_at'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) : __( 'Never', 'diffverity-file-integrity-source-diff' ), 'info' ); ?>
 		</div>
+		<?php endif; ?>
 		<?php if ( $components ) : ?>
 		<div class="diffverity-panel">
 			<h2><?php esc_html_e( 'Latest scan components', 'diffverity-file-integrity-source-diff' ); ?></h2>
@@ -147,21 +171,21 @@ final class Admin {
 					admin_url( 'admin.php' )
 				);
 				?>
-				<tr><td><strong><a href="<?php echo esc_url( $component_url ); ?>"><?php echo esc_html( $component['component_name'] ? $component['component_name'] : $component['component_slug'] ); ?></a></strong></td><td><?php echo esc_html( ucfirst( $component['component_type'] ) ); ?></td><td><?php echo esc_html( $component['component_version'] ); ?></td><td><?php echo esc_html( number_format_i18n( (int) $component['total_files'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( (int) $component['differences'] ) ); ?></td></tr>
+				<tr><td data-label="<?php esc_attr_e( 'Component', 'diffverity-file-integrity-source-diff' ); ?>"><strong><a href="<?php echo esc_url( $component_url ); ?>"><?php echo esc_html( $component['component_name'] ? $component['component_name'] : $component['component_slug'] ); ?></a></strong></td><td data-label="<?php esc_attr_e( 'Type', 'diffverity-file-integrity-source-diff' ); ?>"><?php echo esc_html( ucfirst( $component['component_type'] ) ); ?></td><td data-label="<?php esc_attr_e( 'Version', 'diffverity-file-integrity-source-diff' ); ?>"><?php echo esc_html( $component['component_version'] ); ?></td><td data-label="<?php esc_attr_e( 'Scanned files', 'diffverity-file-integrity-source-diff' ); ?>"><?php echo esc_html( number_format_i18n( (int) $component['total_files'] ) ); ?></td><td data-label="<?php esc_attr_e( 'Differences', 'diffverity-file-integrity-source-diff' ); ?>"><?php echo $component['unavailable'] ? esc_html__( 'Source unavailable', 'diffverity-file-integrity-source-diff' ) : esc_html( number_format_i18n( (int) $component['differences'] ) ); ?></td></tr>
 			<?php endforeach; ?>
 			</tbody></table></div>
 		</div>
 		<?php endif; ?>
 		<div class="diffverity-panel">
-			<h2><?php esc_html_e( 'Trust labels are evidence labels', 'diffverity-file-integrity-source-diff' ); ?></h2>
+			<h2><?php esc_html_e( 'How to read the comparison source', 'diffverity-file-integrity-source-diff' ); ?></h2>
 			<div class="diffverity-trust-grid">
 				<?php $this->trust_item( 'Officially Verified', __( 'Compared with authoritative checksums for the exact installed version.', 'diffverity-file-integrity-source-diff' ) ); ?>
 				<?php $this->trust_item( 'Official Source Available', __( 'Compared with an exact-version package retrieved from WordPress.org.', 'diffverity-file-integrity-source-diff' ) ); ?>
-				<?php $this->trust_item( 'Official Core Bundle', __( 'Matches a recorded component copy from the current or a recent official WordPress distribution.', 'diffverity-file-integrity-source-diff' ) ); ?>
+				<?php $this->trust_item( 'Official Core Bundle', __( 'Compared with a component from a specific WordPress release. Check the file status to see whether it matches.', 'diffverity-file-integrity-source-diff' ) ); ?>
 				<?php $this->trust_item( 'Local Baseline', __( 'Shows changes after an administrator-created snapshot; it does not prove authenticity.', 'diffverity-file-integrity-source-diff' ) ); ?>
 				<?php $this->trust_item( 'No Trusted Source', __( 'No independent source was available. This is not itself a security warning.', 'diffverity-file-integrity-source-diff' ) ); ?>
 			</div>
-			<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=diffverity-scan' ) ); ?>"><?php esc_html_e( 'Run Integrity Scan', 'diffverity-file-integrity-source-diff' ); ?></a></p>
+			
 		</div>
 		<?php
 		$this->footer();
@@ -360,7 +384,7 @@ final class Admin {
 			<?php
 			foreach ( $baselines as $baseline ) :
 				?>
-			<tr><td><?php echo esc_html( $baseline['component_name'] ); ?><br><small><?php echo esc_html( ucfirst( $baseline['component_type'] ) ); ?></small></td><td><?php echo esc_html( $baseline['component_version'] ); ?></td><td><?php echo esc_html( mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $baseline['created_at'] ) ); ?></td><td><?php echo $baseline['is_current'] ? esc_html__( 'Current baseline', 'diffverity-file-integrity-source-diff' ) : esc_html__( 'Previous baseline', 'diffverity-file-integrity-source-diff' ); ?></td><td><button type="button" class="button button-small button-link-delete" data-diffverity-baseline-delete="<?php echo esc_attr( $baseline['id'] ); ?>"><?php esc_html_e( 'Delete', 'diffverity-file-integrity-source-diff' ); ?></button></td></tr><?php endforeach; ?></tbody></table></div>
+			<tr><td><?php echo esc_html( $baseline['component_name'] ); ?><br><small><?php echo esc_html( ucfirst( $baseline['component_type'] ) ); ?></small></td><td><?php echo esc_html( $baseline['component_version'] ); ?></td><td><?php echo esc_html( get_date_from_gmt( $baseline['created_at'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></td><td><?php echo $baseline['is_current'] ? esc_html__( 'Current baseline', 'diffverity-file-integrity-source-diff' ) : esc_html__( 'Previous baseline', 'diffverity-file-integrity-source-diff' ); ?></td><td><button type="button" class="button button-small button-link-delete" data-diffverity-baseline-delete="<?php echo esc_attr( $baseline['id'] ); ?>"><?php esc_html_e( 'Delete', 'diffverity-file-integrity-source-diff' ); ?></button></td></tr><?php endforeach; ?></tbody></table></div>
 		<?php
 		$this->footer();
 	}
@@ -383,7 +407,7 @@ final class Admin {
 			<?php
 			foreach ( $scans as $scan ) :
 				?>
-			<tr><td>#<?php echo esc_html( $scan['id'] ); ?></td><td><?php echo esc_html( mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $scan['started_at'] ) ); ?></td><td><?php echo esc_html( ucfirst( $scan['status'] ) ); ?></td><td><?php echo esc_html( $scan['processed_components'] . ' / ' . $scan['total_components'] ); ?></td><td><?php echo esc_html( number_format_i18n( (int) $scan['duration_ms'] / 1000, 2 ) . 's' ); ?></td><td><a class="button button-small" href="<?php echo esc_url( admin_url( 'admin.php?page=diffverity-changes&scan_id=' . absint( $scan['id'] ) ) ); ?>"><?php esc_html_e( 'View', 'diffverity-file-integrity-source-diff' ); ?></a> <a class="button button-small button-link-delete" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=diffverity_delete_history&scan_id=' . absint( $scan['id'] ) ), 'diffverity_delete_history_' . absint( $scan['id'] ) ) ); ?>"><?php esc_html_e( 'Delete', 'diffverity-file-integrity-source-diff' ); ?></a></td></tr><?php endforeach; ?></tbody></table></div>
+			<tr><td>#<?php echo esc_html( $scan['id'] ); ?></td><td><?php echo esc_html( get_date_from_gmt( $scan['started_at'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></td><td><?php echo esc_html( ucfirst( $scan['status'] ) ); ?></td><td><?php echo esc_html( $scan['processed_components'] . ' / ' . $scan['total_components'] ); ?></td><td><?php echo esc_html( number_format_i18n( (int) $scan['duration_ms'] / 1000, 2 ) . 's' ); ?></td><td><a class="button button-small" href="<?php echo esc_url( admin_url( 'admin.php?page=diffverity-changes&scan_id=' . absint( $scan['id'] ) ) ); ?>"><?php esc_html_e( 'View', 'diffverity-file-integrity-source-diff' ); ?></a> <a class="button button-small button-link-delete" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=diffverity_delete_history&scan_id=' . absint( $scan['id'] ) ), 'diffverity_delete_history_' . absint( $scan['id'] ) ) ); ?>"><?php esc_html_e( 'Delete', 'diffverity-file-integrity-source-diff' ); ?></a></td></tr><?php endforeach; ?></tbody></table></div>
 		<?php
 		$this->footer();
 	}
