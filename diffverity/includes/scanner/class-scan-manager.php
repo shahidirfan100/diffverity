@@ -191,6 +191,9 @@ final class Scan_Manager {
 				}
 			}
 			$status = $classifier->classify( $local, $trusted, $current['trust'], $current['algorithm'], ! empty( $settings['strict_comparison'] ), ! empty( $current['version_changed'] ) );
+			if ( ! isset( $status['source_version'] ) && isset( $current['source_version'] ) ) {
+				$status['source_version'] = $current['source_version'];
+			}
 			$rows[] = $this->result_row( $scan_id, $current['component'], $path, $local, $trusted, $current['trust'], $status );
 		}
 		if ( ! $this->results->insert_batch( $rows ) ) {
@@ -330,6 +333,7 @@ final class Scan_Manager {
 			'trust'           => $manifest['trust'],
 			'source_root'     => isset( $manifest['source_root'] ) ? $manifest['source_root'] : '',
 			'temp_root'       => isset( $manifest['temp_root'] ) ? $manifest['temp_root'] : '',
+			'source_version'  => isset( $manifest['baseline_version'] ) ? $manifest['baseline_version'] : $component['version'],
 			'version_changed' => ! empty( $manifest['baseline_version'] ) && $manifest['baseline_version'] !== $component['version'],
 		);
 	}
@@ -422,7 +426,7 @@ final class Scan_Manager {
 			'relative_path'     => $path,
 			'status'            => $status['status'],
 			'trust_source'      => isset( $status['trust_source'] ) ? $status['trust_source'] : $trust,
-			'source_version'    => isset( $status['source_version'] ) ? $status['source_version'] : '',
+			'source_version'    => isset( $status['source_version'] ) && strlen( $status['source_version'] ) <= 30 ? $status['source_version'] : '',
 			'local_hash'        => isset( $status['local_hash'] ) ? $status['local_hash'] : ( is_array( $local ) && isset( $local['hash'] ) ? $local['hash'] : '' ),
 			'trusted_hash'      => isset( $status['trusted_hash'] ) ? $status['trusted_hash'] : ( is_array( $trusted ) && isset( $trusted['hash'] ) ? $trusted['hash'] : '' ),
 			'local_size'        => is_array( $local ) && isset( $local['size'] ) ? $local['size'] : 0,

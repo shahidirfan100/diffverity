@@ -4,11 +4,11 @@ Tags: file integrity, checksum, source diff, modified files, plugin integrity
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.4
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Verify core, plugin, and theme files and inspect exact changes against trusted sources or local baselines.
+Compare WordPress files with release sources or a local baseline. Inspect line changes and see where the evidence came from.
 
 == Description ==
 
@@ -85,7 +85,13 @@ Activation does not scan, download a package, create a baseline, schedule a task
 2. The integrity overview summarizes the latest scan and explains the evidence labels.
 3. Settings show resource limits and controlled exclusion options.
 
+4. File Evidence shows the installed version and source beside the changed lines.
+
 == Frequently Asked Questions ==
+
+= Does a missing checksum mean my plugin has been modified? =
+
+No. If the release cannot be verified, DiffVerity uses an available local baseline or reports Source Unavailable. Check the source label before interpreting a change. A baseline only records what was on your site when you created it.
 
 = Does a modified file mean my site is hacked? =
 
@@ -144,6 +150,14 @@ Local Baselines retain hashes and metadata rather than full source copies, so or
 DiffVerity does not repair or delete files. It deliberately keeps investigation separate from remediation because changed files may be legitimate local additions or customizations.
 
 == Changelog ==
+
+= 1.3.0 =
+
+* Keep the file, installed version and comparison source visible while reviewing changes.
+* Record source versions in new scans and preserve them in reports.
+* Check both files against the scan before showing line changes.
+* Reject malformed checksum entries instead of reporting false differences.
+* Fix the result time zone and prevent late diff responses from replacing another file's details.
 
 = 1.2.4 =
 
@@ -225,6 +239,10 @@ DiffVerity does not repair or delete files. It deliberately keeps investigation 
 * Added controlled exclusions, conservative resource limits, multisite-safe capability checks, and opt-in uninstall cleanup.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+
+Run a fresh scan to record source versions. Existing history and local baselines are preserved.
 
 = 1.2.2 =
 

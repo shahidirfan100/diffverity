@@ -32,6 +32,9 @@ final class Diff_Engine {
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public function compare( array $result ) {
+		if ( ! in_array( $result['status'], array( 'Modified', 'Soft Difference' ), true ) ) {
+			return new \WP_Error( 'diffverity_no_diff', __( 'This result has no line comparison. Open Details to review the recorded evidence.', 'diffverity-file-integrity-source-diff' ) );
+		}
 		if ( 'Local Baseline' === $result['trust_source'] ) {
 			return new \WP_Error( 'diffverity_baseline_no_source', __( 'Local baselines store hashes and metadata, not source-code copies. An original-line diff is therefore unavailable.', 'diffverity-file-integrity-source-diff' ) );
 		}
@@ -79,6 +82,12 @@ final class Diff_Engine {
 					'message' => __( 'The file differs, but line diff is unavailable because a file is missing, unreadable, binary-sized, or exceeds the configured diff limit.', 'diffverity-file-integrity-source-diff' ),
 					'result'  => $result,
 				);
+			}
+			if ( ! $this->matches_scan( $local, $result['local_hash'] ) ) {
+				return new \WP_Error( 'diffverity_local_changed', __( 'The installed file changed after this scan. Scan the component again to view the current changes.', 'diffverity-file-integrity-source-diff' ) );
+			}
+			if ( ! $this->matches_scan( $trusted, $result['trusted_hash'] ) ) {
+				return new \WP_Error( 'diffverity_reference_changed', __( 'The downloaded file does not match the recorded source checksum. Run a new scan before comparing lines.', 'diffverity-file-integrity-source-diff' ) );
 			}
 			if ( ! File_Reader::is_text( $local ) || ! File_Reader::is_text( $trusted ) ) {
 				return array(
@@ -128,5 +137,11 @@ final class Diff_Engine {
 				Temp_Manager::remove_directory( $source['temp_root'] );
 			}
 		}
+	}
+
+	/** Check the exact bytes about to be rendered against the stored MD5 or SHA-256 digest. */
+	private function matches_scan( $contents, $digest ) {
+		$algorithm = 32 === strlen( (string) $digest ) ? 'md5' : 'sha256';
+		return hash_equals( hash( $algorithm, $contents ), strtolower( (string) $digest ) );
 	}
 }

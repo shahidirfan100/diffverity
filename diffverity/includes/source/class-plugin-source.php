@@ -41,7 +41,7 @@ final class Plugin_Source extends Package_Source {
 		$algorithm = 'md5';
 		foreach ( $data['files'] as $path => $hashes ) {
 			if ( ! is_array( $hashes ) ) {
-				continue;
+				return new \WP_Error( 'diffverity_invalid_checksum', __( 'A file in the release manifest has no usable checksum. Retry the scan when a complete manifest is available.', 'diffverity-file-integrity-source-diff' ) );
 			}
 			$sha256 = isset( $hashes['sha256'] ) ? $this->checksum_list( $hashes['sha256'], 64 ) : array();
 			$md5    = isset( $hashes['md5'] ) ? $this->checksum_list( $hashes['md5'], 32 ) : array();
@@ -53,7 +53,7 @@ final class Plugin_Source extends Package_Source {
 				$accepted  = $md5;
 				$file_algo = 'md5';
 			} else {
-				continue;
+				return new \WP_Error( 'diffverity_invalid_checksum', __( 'A file in the release manifest has no usable checksum. Retry the scan when a complete manifest is available.', 'diffverity-file-integrity-source-diff' ) );
 			}
 			$files[ str_replace( '\\', '/', ltrim( $path, '/' ) ) ] = array(
 				'hash'      => $accepted[0],
@@ -85,7 +85,7 @@ final class Plugin_Source extends Package_Source {
 		$values = is_array( $value ) ? $value : array( $value );
 		$valid  = array();
 		foreach ( $values as $checksum ) {
-			if ( ! is_scalar( $checksum ) ) {
+			if ( ! is_string( $checksum ) ) {
 				continue;
 			}
 			$checksum = strtolower( trim( (string) $checksum ) );

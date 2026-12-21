@@ -33,10 +33,16 @@ final class Core_Source extends Package_Source {
 			if ( 0 === strpos( $path, 'wp-content/' ) || 'wp-config-sample.php' === $path ) {
 				continue;
 			}
+			if ( ! is_string( $hash ) || 32 !== strlen( $hash ) || ! ctype_xdigit( $hash ) ) {
+				return new \WP_Error( 'diffverity_invalid_checksum', __( 'A file in the release manifest has no usable checksum. Retry the scan when a complete manifest is available.', 'diffverity-file-integrity-source-diff' ) );
+			}
 			$files[ $path ] = array(
 				'hash' => (string) $hash,
 				'size' => 0,
 			);
+		}
+		if ( ! $files ) {
+			return new \WP_Error( 'diffverity_invalid_checksum', __( 'A file in the release manifest has no usable checksum. Retry the scan when a complete manifest is available.', 'diffverity-file-integrity-source-diff' ) );
 		}
 		return array(
 			'files'       => $files,
