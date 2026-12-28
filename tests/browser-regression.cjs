@@ -65,6 +65,7 @@ async function run() {
     const csv=fs.readFileSync(path.join(output,'report.csv'),'utf8');
     assert.ok(csv.includes('sample.txt')&&csv.includes('Baseline Changed'),'CSV contains fixture evidence');
     assert.ok(!csv.includes(fixture),'CSV excludes absolute server path');
+    assert.ok(csv.includes('"CI private fixture, ""quoted"" C:\\sample"'),'CSV preserves quote and backslash byte format');
 
     for(const [width,height] of [[1440,960],[1024,768],[768,1024],[390,844],[320,640]]) {
       await page.setViewportSize({width,height});

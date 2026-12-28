@@ -89,7 +89,7 @@ jobs:
           wp --path="$site" plugin is-active "$PLUGIN_SLUG"
           fixture="$site/wp-content/plugins/ci-private-fixture"
           mkdir -p "$fixture"
-          printf '<?php\n/* Plugin Name: CI private fixture\nVersion: 1.0.0\n*/\n' > "$fixture/ci-private-fixture.php"
+          printf '%s\n' '<?php' '/* Plugin Name: CI private fixture, "quoted" C:\sample' 'Version: 1.0.0' '*/' > "$fixture/ci-private-fixture.php"
           printf 'original fixture\n' > "$fixture/sample.txt"
           wp --path="$site" post create --post_title='Compatibility fixture' --post_status=publish --porcelain
           php -S "${WP_ORIGIN#http://}" -t "$site" > "$RUNNER_TEMP/wp72-server.log" 2>&1 &
