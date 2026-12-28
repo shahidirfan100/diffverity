@@ -73,3 +73,13 @@ This roadmap focuses on making the existing comparison workflow easier to verify
 ## Product boundary
 
 DiffVerity reports file comparison evidence. It does not declare a site safe or compromised, repair files, delete files, block requests, or replace a malware scanner. Any future expansion should keep those limits visible and require a separate product decision.
+
+
+## Browser release gate
+
+- Run Chrome DevTools console, uncaught exception, network response and request failure checks against disposable WordPress 6.2/PHP 7.4 and WordPress 7.2/PHP 8.4, alongside the existing PHP 8.2 compatibility pass. Gate GitHub release publishing on the successful exact-commit main run of the test workflow.
+- Cover native admin settings persistence, private local-baseline creation, changed-file investigation, keyboard focus and Escape, CSV evidence, forbidden subscriber and invalid-nonce requests, no frontend assets or file mutations, and desktop/tablet/mobile overflow checks. Record diagnostic timing, screenshots, network JSON and trace. No claims of speed or broad security certification from a small fixture.
+
+- The initial 390px Scan screen test reproduced a 424px document width (46px plugin overflow). The localized select min/max width rule is intended to fix this without hiding overflow or changing data or behavior; CI reruns every screen and viewport to validate it.
+
+- All 30 current-version viewport observations then passed with zero overflow, but the PHP 8.4 log gate reproduced the CSV export deprecation at both `fputcsv` calls. Explicitly specify the historical separator, enclosure and escape to preserve the existing CSV dialect across PHP 7.4 and 8.4. The browser export check and plugin-specific PHP diagnostics remain required; consider RFC-only escaping separately with compatibility fixtures.
