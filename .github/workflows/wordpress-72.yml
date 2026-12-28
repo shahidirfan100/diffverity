@@ -1,6 +1,8 @@
-name: WordPress 7.2 compatibility
+name: WordPress minimum and current compatibility
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -10,7 +12,7 @@ permissions:
 jobs:
   wordpress72:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 22
     services:
       database:
         image: mariadb:10.11
@@ -27,7 +29,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.4']
+        include:
+          - wp: '6.2'
+            php: '7.4'
+            cli: '2.11.0'
+          - wp: '7.2'
+            php: '8.2'
+            cli: '3.0.1'
+          - wp: '7.2'
+            php: '8.4'
+            cli: '3.0.1'
     env:
       PLUGIN_SLUG: diffverity-file-integrity-source-diff
       PLUGIN_DIR: diffverity
@@ -40,7 +51,7 @@ jobs:
         with:
           php-version: '${{ matrix.php }}'
           extensions: curl, dom, fileinfo, mbstring, mysqli, zip
-          tools: wp-cli
+          tools: wp-cli:${{ matrix.cli }}
           coverage: none
       - name: Lint tracked PHP
         run: git ls-files -z -- '*.php' | xargs -0 -r -n 1 php -l
@@ -51,8 +62,8 @@ jobs:
           set -euo pipefail
           site="$RUNNER_TEMP/wp72"
           mkdir -p "$site"
-          wp --path="$site" core download --version=7.2 --locale=en_US
-          test "$(wp --path="$site" core version)" = 7.2
+          wp --path="$site" core download --version=${{ matrix.wp }} --locale=en_US
+          test "$(wp --path="$site" core version)" = "${{ matrix.wp }}"
           wp --path="$site" config create --dbname=wordpress --dbuser=wordpress --dbpass=ci-only-user --dbhost="127.0.0.1:$WP_DB_PORT"
           wp --path="$site" config set WP_DEBUG true --raw
           wp --path="$site" config set WP_DEBUG_LOG true --raw
@@ -61,6 +72,13 @@ jobs:
           wp --path="$site" core install --url="$WP_ORIGIN" --title="Compatibility test" --admin_user=ci-admin --admin_password=ci-only-local-password --admin_email=ci@example.test --skip-email
           if [[ "${{ matrix.php }}" == 8.4 ]]; then wp --path="$site" --context=cli plugin install plugin-check; fi
           wp --path="$site" config set WP_HTTP_BLOCK_EXTERNAL true --raw
+          wp --path="$site" option update show_avatars 0
+          wp --path="$site" user create ci-subscriber ci-subscriber@example.test --role=subscriber --user_pass=ci-only-subscriber-password
+      - name: Install Chromium test tools
+        if: matrix.php != '8.2'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/dv-browser" --no-save --no-package-lock playwright@1.57.0
+          "$RUNNER_TEMP/dv-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Activate, exercise, and deactivate
         run: |
           set -euo pipefail
@@ -69,6 +87,10 @@ jobs:
           (cd "$PLUGIN_DIR" && cp -a -- diffverity.php readme.txt uninstall.php admin includes languages "$site/wp-content/plugins/$PLUGIN_SLUG/")
           wp --path="$site" plugin activate "$PLUGIN_SLUG"
           wp --path="$site" plugin is-active "$PLUGIN_SLUG"
+          fixture="$site/wp-content/plugins/ci-private-fixture"
+          mkdir -p "$fixture"
+          printf '<?php\n/* Plugin Name: CI private fixture\nVersion: 1.0.0\n*/\n' > "$fixture/ci-private-fixture.php"
+          printf 'original fixture\n' > "$fixture/sample.txt"
           wp --path="$site" post create --post_title='Compatibility fixture' --post_status=publish --porcelain
           php -S "${WP_ORIGIN#http://}" -t "$site" > "$RUNNER_TEMP/wp72-server.log" 2>&1 &
           server=$!
@@ -77,6 +99,9 @@ jobs:
           curl -fsS "$WP_ORIGIN/" | grep -F 'Compatibility fixture' > /dev/null
           curl -fsS "$WP_ORIGIN/?rest_route=/" | php -r '$d=json_decode(stream_get_contents(STDIN),true); exit(isset($d["routes"]["/wp/v2/posts"])?0:1);'
           wp --path="$site" eval 'if (\DiffVerity\Diff\Normalizer::text("\xEF\xBB\xBFalpha\r\nbeta\r") !== "alpha\nbeta\n") { exit(1); }'
+          if [[ "${{ matrix.php }}" != 8.2 ]]; then
+            PLAYWRIGHT_PATH="$RUNNER_TEMP/dv-browser/node_modules/playwright" DV_FIXTURE="$fixture" DV_SCREENSHOTS="$RUNNER_TEMP/dv-screenshots" node "$GITHUB_WORKSPACE/tests/browser-regression.cjs"
+          fi
           wp --path="$site" plugin deactivate "$PLUGIN_SLUG"
           if wp --path="$site" plugin is-active "$PLUGIN_SLUG"; then exit 1; fi
           log="$site/wp-content/debug.log"
@@ -86,6 +111,13 @@ jobs:
         run: |
           site="$RUNNER_TEMP/wp72"
           wp --path="$site" --context=cli plugin check "$PLUGIN_SLUG" --require="$site/wp-content/plugins/plugin-check/cli.php" --categories=plugin_repo --ignore-warnings
+      - name: Retain browser evidence
+        if: always() && matrix.php != '8.2'
+        uses: actions/upload-artifact@v4
+        with:
+          name: diffverity-browser-wp${{ matrix.wp }}-php${{ matrix.php }}
+          path: ${{ runner.temp }}/dv-screenshots
+          if-no-files-found: error
       - name: Runtime logs
         if: failure()
         run: |
