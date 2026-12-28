@@ -57,9 +57,9 @@ final class Report_Exporter {
 		if ( 'csv' === $format ) {
 			header( 'Content-Type: text/csv; charset=utf-8' );
 			$output = fopen( 'php://output', 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Streaming a download response.
-			fputcsv( $output, $columns );
+			fputcsv( $output, $columns, ',', '"', '\\' );
 			foreach ( $results->iterate( $scan_id ) as $row ) {
-				fputcsv( $output, $this->csv_row( $this->select_columns( $row, $columns ) ) );
+				fputcsv( $output, $this->csv_row( $this->select_columns( $row, $columns ) ), ',', '"', '\\' );
 			}
 			fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the streamed response.
 			exit;
