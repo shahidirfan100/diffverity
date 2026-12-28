@@ -83,6 +83,9 @@ async function checkViewport(page, selector, output, name) {
       overflow: el.scrollWidth - el.clientWidth, navigationMs: timing?.duration, resources: performance.getEntriesByType('resource').length };
   });
   console.log(name + ': ' + JSON.stringify(measurement));
+  if (measurement.pageWidth > measurement.viewport+2 || measurement.overflow>2) {
+    console.log('Overflow nodes: '+JSON.stringify(await content.evaluate(el=>Array.from(el.querySelectorAll('*')).map(n=>({tag:n.tagName,id:n.id,classes:typeof n.className==='string'?n.className:'',right:n.getBoundingClientRect().right,width:n.getBoundingClientRect().width})).filter(n=>n.right>innerWidth+2).slice(0,20))));
+  }
   assert.ok(measurement.pageWidth <= measurement.viewport + 2 && measurement.left >= -2 && measurement.right <= measurement.viewport + 2 && measurement.overflow <= 2, 'Horizontal overflow: ' + name);
   await page.screenshot({ path: path.join(output, name + '.png'), fullPage: true });
 }

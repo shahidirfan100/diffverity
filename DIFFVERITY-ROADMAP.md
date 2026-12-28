@@ -79,3 +79,5 @@ DiffVerity reports file comparison evidence. It does not declare a site safe or 
 
 - Run Chrome DevTools console, uncaught exception, network response and request failure checks against disposable WordPress 6.2/PHP 7.4 and WordPress 7.2/PHP 8.4, alongside the existing PHP 8.2 compatibility pass. Gate GitHub release publishing on the successful exact-commit main run of the test workflow.
 - Cover native admin settings persistence, private local-baseline creation, changed-file investigation, keyboard focus and Escape, CSV evidence, forbidden subscriber and invalid-nonce requests, no frontend assets or file mutations, and desktop/tablet/mobile overflow checks. Record diagnostic timing, screenshots, network JSON and trace. No claims of speed or broad security certification from a small fixture.
+
+- The initial 390px Scan screen test reproduced a 424px document width (46px plugin overflow). The localized select min/max width rule is intended to fix this without hiding overflow or changing data or behavior; CI reruns every screen and viewport to validate it.
